@@ -87,7 +87,7 @@ pass it to `to_daily_grid`.
 ```
 notebooks/   one notebook per post; each regenerates its figures
 posts/       the LinkedIn post drafts
-figures/     exported charts and equation images, sized for LinkedIn (1200 x 1200)
+figures/     exported charts and equation images, sized for LinkedIn (1680 x 1200)
 kb/          planning notes and per-post handovers
 src/jumps/
   data.py        Binance archive downloader, parquet cache, daily grid builder

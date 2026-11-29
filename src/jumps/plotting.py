@@ -1,4 +1,4 @@
-"""Shared figure style for the series, sized for LinkedIn (1200 x 1200 px)."""
+"""Shared figure style for the series, sized for LinkedIn (1680 x 1200 px)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,11 @@ MUTED = "#898781"
 GRID = "#e1e0d9"
 AXIS = "#c3c2b7"
 BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
+
+# Every chart is this size in inches: 1680 x 1200 px at 200 dpi. Change the
+# width here and the side margins below, which are in inches, stay as they are.
+FIGSIZE = (8.4, 6.0)
+TITLE_LEFT = 0.48
 
 
 def set_style() -> None:
@@ -45,10 +50,17 @@ def save(fig: plt.Figure, name: str) -> Path:
     return path
 
 
+def _frame(fig: plt.Figure, left: float, right: float, **kwargs) -> None:
+    """Place the plot area with side margins in inches, so they hold at any figure width."""
+    width = fig.get_figwidth()
+    fig.subplots_adjust(left=left / width, right=1 - right / width, **kwargs)
+
+
 def titled(fig: plt.Figure, title: str, subtitle: str) -> None:
     """Left-aligned title and subtitle above the plot area."""
-    fig.text(0.08, 0.955, title, fontsize=16, fontweight="bold", color=INK, va="top")
-    fig.text(0.08, 0.905, subtitle, fontsize=11, color=INK_2, va="top")
+    x = TITLE_LEFT / fig.get_figwidth()
+    fig.text(x, 0.955, title, fontsize=16, fontweight="bold", color=INK, va="top")
+    fig.text(x, 0.905, subtitle, fontsize=11, color=INK_2, va="top")
 
 
 def render_equation(latex: str, name: str, caption: str | None = None, fontsize: int = 26) -> Path:
@@ -74,8 +86,11 @@ def event_panel(events, window_minutes: int, context_minutes: int,
     n = len(events)
     ncols = 2
     nrows = int(np.ceil(n / ncols))
-    fig, axes = plt.subplots(nrows, ncols, figsize=(6, 6))
-    fig.subplots_adjust(left=0.10, right=0.97, top=0.76, bottom=0.08, hspace=0.75, wspace=0.30)
+    fig, axes = plt.subplots(nrows, ncols, figsize=FIGSIZE)
+    left, right, gap = 0.60, 0.18, 0.68          # inches
+    plot_width = fig.get_figwidth() - left - right
+    _frame(fig, left=left, right=right, top=0.76, bottom=0.08, hspace=0.75,
+           wspace=gap * ncols / (plot_width - gap * (ncols - 1)))
     minutes = np.arange(-context_minutes, window_minutes + context_minutes + 1)
     for ax, (start, ev) in zip(axes.ravel(), events.iterrows()):
         path = ev["path_pct"]
@@ -101,7 +116,7 @@ def event_panel(events, window_minutes: int, context_minutes: int,
     handles = [mpl.lines.Line2D([], [], color=BLUE, lw=1.4, label="1-minute path"),
                mpl.lines.Line2D([], [], color=ORANGE, lw=1.4, ls=(0, (3, 2)), marker="o", markersize=5,
                                 markeredgecolor=SURFACE, label=f"the same move as one {window_minutes}-minute bar")]
-    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.075, 0.865), ncol=2,
+    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.45 / fig.get_figwidth(), 0.865), ncol=2,
                fontsize=8.5, frameon=False, handlelength=2.0, columnspacing=1.5)
     return fig
 
@@ -114,8 +129,8 @@ def sampling_curves(curves: dict, labels: list[str], title: str, subtitle: str,
     ``curves`` maps a series name to ``{"x", "jump_share", "days_flagged", "color", "marker"}``
     with values in percent and ``x`` positions into ``labels``.
     """
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6, 6), sharex=True)
-    fig.subplots_adjust(left=0.12, right=0.84, top=0.77, bottom=0.09, hspace=0.32)
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=FIGSIZE, sharex=True)
+    _frame(fig, left=0.72, right=0.96, top=0.77, bottom=0.09, hspace=0.32)
     for ax, key, ylab in ((ax1, "jump_share", top_label), (ax2, "days_flagged", bottom_label)):
         for name, c in curves.items():
             ax.plot(c["x"], c[key], color=c["color"], marker=c.get("marker", "o"),
@@ -140,8 +155,8 @@ def worlds_plot(series: list[dict], labels: list[str], title: str, subtitle: str
 
     ``series`` items: ``{"name", "x", "y", "color", "marker", "ls", "dy"}``; ``y`` in percent.
     """
-    fig, ax = plt.subplots(figsize=(6, 6))
-    fig.subplots_adjust(left=0.12, right=0.78, top=0.76, bottom=0.10)
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    _frame(fig, left=0.72, right=1.32, top=0.76, bottom=0.10)
     for s in series:
         ax.plot(s["x"], s["y"], color=s["color"], marker=s.get("marker", "o"), ls=s.get("ls", "-"),
                 markeredgecolor=SURFACE, markeredgewidth=1.5, label=s["name"], zorder=3)
@@ -189,8 +204,8 @@ def before_after_bars(before, after, labels, title: str, subtitle: str,
     ``notes`` items: ``{"x", "y", "text"}`` place a short annotation in data units.
     """
     x = np.arange(len(labels))
-    fig, ax = plt.subplots(figsize=(6, 6))
-    fig.subplots_adjust(left=0.12, right=0.96, top=0.78, bottom=0.11)
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    _frame(fig, left=0.72, right=0.24, top=0.78, bottom=0.11)
     w = 0.40
     ax.bar(x - w / 2, before, width=w - 0.04, color=AXIS, label=before_name, zorder=3)
     ax.bar(x + w / 2, after, width=w - 0.04, color=BLUE, label=after_name, zorder=3)
@@ -217,8 +232,8 @@ def week_panels(panels: list[dict], minutes: int, title: str, subtitle: str,
     first. ``notes`` items: ``{"panel", "x", "y", "text", "offset", "ha"}``.
     """
     per_day = 1440 // minutes
-    fig, axes = plt.subplots(len(panels), 1, figsize=(6, 6), sharex=True, sharey=True)
-    fig.subplots_adjust(left=0.10, right=0.96, top=0.80, bottom=0.10, hspace=0.30)
+    fig, axes = plt.subplots(len(panels), 1, figsize=FIGSIZE, sharex=True, sharey=True)
+    _frame(fig, left=0.60, right=0.24, top=0.80, bottom=0.10, hspace=0.30)
     axes = np.atleast_1d(axes)
     top = max(float(np.nanmax(p["y"])) for p in panels)
     for ax, p in zip(axes, panels):
@@ -249,8 +264,8 @@ def slot_panels(panels: list[dict], labels: list[str], title: str, subtitle: str
     label a slot in every panel.
     """
     n = len(panels)
-    fig, axes = plt.subplots(n, 1, figsize=(6, 6), sharex=True, sharey=True)
-    fig.subplots_adjust(left=0.11, right=0.96, top=0.80, bottom=0.11, hspace=0.30)
+    fig, axes = plt.subplots(n, 1, figsize=FIGSIZE, sharex=True, sharey=True)
+    _frame(fig, left=0.66, right=0.24, top=0.80, bottom=0.11, hspace=0.30)
     x = np.arange(len(labels))
     top = max(float(np.max(p["y"])) for p in panels)
     for ax, p in zip(np.atleast_1d(axes), panels):
@@ -285,8 +300,8 @@ def signature_plot(series: list[dict], labels: list[str], title: str, subtitle: 
     ``series`` items: ``{"name", "y", "color", "marker", "lw"}`` with one value
     per label. Lines that end close together have their labels pushed apart.
     """
-    fig, ax = plt.subplots(figsize=(6, 6))
-    fig.subplots_adjust(left=0.12, right=0.86, top=0.80, bottom=0.12)
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    _frame(fig, left=0.72, right=0.84, top=0.80, bottom=0.12)
     x = np.arange(len(labels))
     if reference is not None:
         ax.axhline(reference, color=MUTED, lw=1.0, ls=(0, (4, 3)), zorder=1)
@@ -313,7 +328,7 @@ def signature_plot(series: list[dict], labels: list[str], title: str, subtitle: 
     if ymin is not None:
         ax.set_ylim(bottom=ymin)
     if legend:
-        fig.subplots_adjust(right=0.95, top=0.74)
+        _frame(fig, left=0.72, right=0.30, top=0.74)
         handles = [mpl.lines.Line2D([], [], color=s["color"], lw=s.get("lw", 1.8), ls=s.get("ls", "-"),
                                     marker=s.get("marker", "o"), markersize=5, markeredgecolor=SURFACE,
                                     label=s["name"]) for s in series]
@@ -329,8 +344,8 @@ def signature_plot(series: list[dict], labels: list[str], title: str, subtitle: 
 def grouped_bars(groups: list[str], series: list[dict], title: str, subtitle: str,
                  ylabel: str = "", percent: bool = True) -> plt.Figure:
     """Bars for several measures (``series``: ``{"name", "y", "color"}``) over the same groups."""
-    fig, ax = plt.subplots(figsize=(6, 6))
-    fig.subplots_adjust(left=0.12, right=0.96, top=0.78, bottom=0.09)
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    _frame(fig, left=0.72, right=0.24, top=0.78, bottom=0.09)
     x = np.arange(len(groups))
     w = 0.8 / len(series)
     for j, s in enumerate(series):
@@ -361,8 +376,8 @@ def tail_plot(series: list[dict], title: str, subtitle: str, xlabel: str, ylabel
     ``{"slope", "x0", "y0", "x1", "text"}`` draw a dashed reference line of the
     given log-log slope through ``(x0, y0)`` up to ``x1``.
     """
-    fig, ax = plt.subplots(figsize=(6, 6))
-    fig.subplots_adjust(left=0.15, right=0.95, top=0.70, bottom=0.11)
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    _frame(fig, left=0.90, right=0.30, top=0.70, bottom=0.11)
     for g in guides or []:
         xs = np.array([g["x0"], g["x1"]])
         ax.plot(xs, g["y0"] * (xs / g["x0"]) ** g["slope"], color=MUTED, lw=1.0, ls=(0, (4, 3)), zorder=2)
@@ -410,8 +425,8 @@ def scaling_fan(lags: np.ndarray, moments: dict[float, np.ndarray], title: str, 
     makes every curve start at one, so they fan out with slopes ``q * H``.
     Larger ``q`` is drawn darker and labelled at the right end.
     """
-    fig, ax = plt.subplots(figsize=(6, 6))
-    fig.subplots_adjust(left=0.12, right=0.86, top=0.80, bottom=0.11)
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    _frame(fig, left=0.72, right=0.84, top=0.80, bottom=0.11)
     base, light = np.array(mpl.colors.to_rgb(BLUE)), np.array(mpl.colors.to_rgb(SURFACE))
     weights = np.linspace(0.35, 1.0, len(moments))
     lx = np.log(lags)
