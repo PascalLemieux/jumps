@@ -61,19 +61,34 @@ def bns_jump_test(r: np.ndarray) -> dict[str, np.ndarray]:
     return {"rv": rv, "bv": bv, "rj": rj, "z": z, "pvalue": norm.sf(z)}
 
 
-def jump_summary(logp: np.ndarray, steps: list[int], alpha: float = 0.01) -> dict[str, np.ndarray]:
+def jump_summary(logp: np.ndarray, steps: list[int], alpha: float = 0.01,
+                 draws: int = 0, seed: int = 0) -> dict[str, np.ndarray]:
     """Jump share of variance and share of days flagged, per sampling step.
 
     ``steps`` are multiples of the base grid of ``logp``. The jump share is
     ``1 - sum(BV) / sum(RV)`` over all days, so it is not floored at zero and
     stays unbiased when the true share is zero.
+
+    With ``draws > 0`` the result also holds 95% intervals from a bootstrap
+    that resamples whole days: ``jump_share_lo``, ``jump_share_hi``,
+    ``days_flagged_lo`` and ``days_flagged_hi``.
     """
-    share, flagged = [], []
+    rng = np.random.default_rng(seed)
+    out: dict[str, list] = {k: [] for k in ("jump_share", "days_flagged", "jump_share_lo", "jump_share_hi",
+                                            "days_flagged_lo", "days_flagged_hi")}
     for step in steps:
         res = bns_jump_test(subsample_returns(logp, step))
-        share.append(1.0 - res["bv"].sum() / res["rv"].sum())
-        flagged.append(np.mean(res["pvalue"] < alpha))
-    return {"jump_share": np.array(share), "days_flagged": np.array(flagged)}
+        flag = res["pvalue"] < alpha
+        out["jump_share"].append(1.0 - res["bv"].sum() / res["rv"].sum())
+        out["days_flagged"].append(np.mean(flag))
+        if draws:
+            pick = rng.integers(0, len(flag), size=(draws, len(flag)))
+            share = 1.0 - res["bv"][pick].sum(axis=1) / res["rv"][pick].sum(axis=1)
+            out["jump_share_lo"].append(np.quantile(share, 0.025))
+            out["jump_share_hi"].append(np.quantile(share, 0.975))
+            out["days_flagged_lo"].append(np.quantile(flag[pick].mean(axis=1), 0.025))
+            out["days_flagged_hi"].append(np.quantile(flag[pick].mean(axis=1), 0.975))
+    return {k: np.array(v) for k, v in out.items() if v}
 
 
 def largest_moves(

@@ -223,3 +223,92 @@ def standardised_returns(
         f = np.sqrt((f5**2).rolling(minutes // 5).mean()).reindex(r.index).to_numpy()
     adjusted = r / f
     return adjusted / local_volatility(adjusted, default_window(1440 // minutes))
+
+
+# --------------------------------------------------------------------------
+# Who is open: the US cash session against the hours it is closed
+# --------------------------------------------------------------------------
+
+def us_equity_holidays(start: str, end: str) -> pd.DatetimeIndex:
+    """Weekdays on which the New York Stock Exchange is closed, from its published rules.
+
+    The ten regular holidays, moved to the nearest weekday when they fall on a
+    weekend, and the one-off closure of 9 January 2025. Early closes, at 13:00
+    on a few days a year, are not handled.
+    """
+    from pandas.tseries.holiday import (AbstractHolidayCalendar, GoodFriday, Holiday, USLaborDay,
+                                        USMartinLutherKingJr, USMemorialDay, USPresidentsDay,
+                                        USThanksgivingDay, nearest_workday, sunday_to_monday)
+
+    class Rules(AbstractHolidayCalendar):
+        rules = [
+            Holiday("New Year's Day", month=1, day=1, observance=sunday_to_monday),
+            USMartinLutherKingJr, USPresidentsDay, GoodFriday, USMemorialDay,
+            Holiday("Juneteenth", month=6, day=19, start_date="2022-06-19", observance=nearest_workday),
+            Holiday("Independence Day", month=7, day=4, observance=nearest_workday),
+            USLaborDay, USThanksgivingDay,
+            Holiday("Christmas Day", month=12, day=25, observance=nearest_workday),
+        ]
+
+    days = Rules().holidays(start, end)
+    special = pd.DatetimeIndex(["2025-01-09"])                       # national day of mourning
+    return days.union(special[(special >= pd.Timestamp(start)) & (special <= pd.Timestamp(end))])
+
+
+def session_returns(close: pd.Series, start: str, end: str | None = None, tz: str = "America/New_York",
+                    opens: str = "09:30", closes: str = "16:00") -> pd.DataFrame:
+    """Returns of a 24-hour market over the US cash session and over the hours it is closed.
+
+    ``close`` is a 1-minute close series in UTC. For every trading day from
+    ``start`` there is one row for the session, open to close, and one row for
+    the stretch from that close to the next open: a weekday night, or a
+    weekend or holiday when more than one night separates the two. Columns:
+    ``kind``, ``end``, ``hours``, the log return ``ret`` and the realized
+    variance ``rv`` of the 1-minute returns inside the stretch.
+    """
+    close = close.sort_index()
+    last = (close.index[-1].tz_convert(tz).normalize() if end is None else pd.Timestamp(end, tz=tz)).tz_localize(None)
+    days = pd.bdate_range(start, last)
+    days = days.difference(us_equity_holidays(start, str(last.date())))
+    grid = pd.date_range(close.index[0].ceil("min"), close.index[-1], freq="1min")
+    logp = np.log(close.reindex(grid).ffill(limit=5))
+    cum = (logp.diff() ** 2).fillna(0.0).cumsum()
+
+    def at(day, clock):                       # a bar stamped hh:mm closes one minute later
+        return (pd.Timestamp(f"{day:%Y-%m-%d} {clock}", tz=tz).tz_convert("UTC") - pd.Timedelta(minutes=1))
+
+    rows = []
+    for today, tomorrow in zip(days[:-1], days[1:]):
+        o, c, o_next = at(today, opens), at(today, closes), at(tomorrow, opens)
+        if o_next > logp.index[-1] or o < logp.index[0]:
+            continue
+        nights = (tomorrow - today).days
+        for kind, a, b in (("Cash session", o, c),
+                           ("Weekday night" if nights == 1 else "Weekend or holiday", c, o_next)):
+            rows.append({"start": a + pd.Timedelta(minutes=1), "end": b + pd.Timedelta(minutes=1), "kind": kind,
+                         "hours": (b - a) / pd.Timedelta(hours=1), "ret": logp[b] - logp[a], "rv": cum[b] - cum[a]})
+    return pd.DataFrame(rows).dropna(subset=["ret"]).set_index("start")
+
+
+def variance_time(start, end, slot_factor: np.ndarray, minutes: int = 5, tz: str = "America/New_York") -> np.ndarray:
+    """Expected variance between two instants, in units of an average week.
+
+    ``slot_factor`` holds the seasonality factor of each slot of the week,
+    Monday 00:00 first on the clock ``tz``, scaled so that its square averages
+    one, as :func:`seasonal_factor` estimates it. The variance expected over a
+    stretch is the sum of the squared factors of the slots it covers, divided
+    by the number of slots in a week: one for any full week, less for a weekend
+    than for the same number of weekday hours.
+    """
+    f2 = np.asarray(slot_factor, dtype=float) ** 2
+    n = len(f2)
+    cum = np.r_[0.0, np.cumsum(f2)] / f2.sum()            # share of a week's variance reached at each slot boundary
+
+    def position(t):
+        local = pd.DatetimeIndex(pd.to_datetime(t)).tz_convert(tz).tz_localize(None)
+        weeks = (local - pd.Timestamp("1970-01-05")) / pd.Timedelta(days=7)        # that day was a Monday
+        whole = np.floor(np.asarray(weeks, dtype=float))
+        inside = (np.asarray(weeks, dtype=float) - whole) * n
+        return whole + np.interp(inside, np.arange(n + 1), cum)
+
+    return position(end) - position(start)

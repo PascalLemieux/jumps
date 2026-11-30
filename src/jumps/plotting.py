@@ -76,12 +76,14 @@ def render_equation(latex: str, name: str, caption: str | None = None, fontsize:
 
 
 def event_panel(events, window_minutes: int, context_minutes: int,
-                title: str, subtitle: str) -> plt.Figure:
+                title: str, subtitle: str, labels: list[str] | None = None) -> plt.Figure:
     """Small multiples of the largest ``window_minutes`` moves, one panel per event.
 
     ``events`` is the frame returned by :func:`jumps.estimators.largest_moves`.
     Each panel draws the 1-minute path (blue) and, over the shaded window, the
-    straight segment a ``window_minutes`` bar would show (orange).
+    straight segment a ``window_minutes`` bar would show (orange). Panels are
+    headed by the date of the event, or by ``labels`` when the panels show the
+    same day in several assets.
     """
     n = len(events)
     ncols = 2
@@ -92,7 +94,7 @@ def event_panel(events, window_minutes: int, context_minutes: int,
     _frame(fig, left=left, right=right, top=0.76, bottom=0.08, hspace=0.75,
            wspace=gap * ncols / (plot_width - gap * (ncols - 1)))
     minutes = np.arange(-context_minutes, window_minutes + context_minutes + 1)
-    for ax, (start, ev) in zip(axes.ravel(), events.iterrows()):
+    for k, (ax, (start, ev)) in enumerate(zip(axes.ravel(), events.iterrows())):
         path = ev["path_pct"]
         ax.axvspan(0, window_minutes, color=GRID, alpha=0.6, lw=0, zorder=0)
         ax.plot(minutes[: len(path)], path, color=BLUE, lw=1.4, zorder=3)
@@ -100,7 +102,8 @@ def event_panel(events, window_minutes: int, context_minutes: int,
                 color=ORANGE, lw=1.4, ls=(0, (3, 2)), marker="o", markersize=5,
                 markeredgecolor=SURFACE, markeredgewidth=1.0, zorder=4)
         move = 100 * ev["window_return"]
-        ax.set_title(f"{start:%d %b %Y}, {start:%H:%M} UTC\n"
+        head = f"{labels[k]}, from {start:%H:%M} UTC" if labels else f"{start:%d %b %Y}, {start:%H:%M} UTC"
+        ax.set_title(f"{head}\n"
                      f"{move:+.1f}% in {window_minutes} min, biggest minute {100 * ev['largest_minute_share']:.0f}%",
                      loc="left", fontsize=8, color=INK, linespacing=1.35)
         ax.set_xticks([-context_minutes, 0, window_minutes, window_minutes + context_minutes])
@@ -294,14 +297,15 @@ def signature_plot(series: list[dict], labels: list[str], title: str, subtitle: 
                    yticks: list[float] | None = None, reference: float | None = 1.0,
                    reference_label: str | None = None,
                    log: bool = True, percent: bool = False, ymin: float | None = None,
-                   legend: bool = False) -> plt.Figure:
+                   legend: bool = False, left: float = 0.72) -> plt.Figure:
     """A statistic against sampling interval, one line per asset, labelled at the right end.
 
     ``series`` items: ``{"name", "y", "color", "marker", "lw"}`` with one value
     per label. Lines that end close together have their labels pushed apart.
+    ``left`` is the left margin in inches, to widen when the tick labels are long.
     """
     fig, ax = plt.subplots(figsize=FIGSIZE)
-    _frame(fig, left=0.72, right=0.84, top=0.80, bottom=0.12)
+    _frame(fig, left=left, right=0.84, top=0.80, bottom=0.12)
     x = np.arange(len(labels))
     if reference is not None:
         ax.axhline(reference, color=MUTED, lw=1.0, ls=(0, (4, 3)), zorder=1)
@@ -328,7 +332,7 @@ def signature_plot(series: list[dict], labels: list[str], title: str, subtitle: 
     if ymin is not None:
         ax.set_ylim(bottom=ymin)
     if legend:
-        _frame(fig, left=0.72, right=0.30, top=0.74)
+        _frame(fig, left=left, right=0.30, top=0.74)
         handles = [mpl.lines.Line2D([], [], color=s["color"], lw=s.get("lw", 1.8), ls=s.get("ls", "-"),
                                     marker=s.get("marker", "o"), markersize=5, markeredgecolor=SURFACE,
                                     label=s["name"]) for s in series]
@@ -406,7 +410,8 @@ def tail_plot(series: list[dict], title: str, subtitle: str, xlabel: str, ylabel
                                             marker=s.get("marker"), markersize=s.get("ms", 4.5),
                                             markeredgecolor=SURFACE, label=s["name"]))
     for g in guides or []:
-        handles.append(mpl.lines.Line2D([], [], color=MUTED, lw=1.0, ls=(0, (4, 3)), label=g["text"]))
+        if g.get("text"):                                   # a guide without text shares the entry of another
+            handles.append(mpl.lines.Line2D([], [], color=MUTED, lw=1.0, ls=(0, (4, 3)), label=g["text"]))
     ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.0, 1.17), ncol=1, fontsize=9,
               handlelength=2.0, borderaxespad=0, labelspacing=0.35)
     titled(fig, title, subtitle)
@@ -453,5 +458,77 @@ def scaling_fan(lags: np.ndarray, moments: dict[float, np.ndarray], title: str, 
         ax.text(0.03, 0.97, note, transform=ax.transAxes, fontsize=10, color=INK, va="top", ha="left")
     fig.canvas.draw()
     _end_labels(ax, ends)
+    titled(fig, title, subtitle)
+    return fig
+
+
+# --------------------------------------------------------------------------
+# Posts 8 and 9: lines on a numeric axis
+# --------------------------------------------------------------------------
+
+def line_plot(series: list[dict], title: str, subtitle: str, xlabel: str, ylabel: str,
+              bands: list[dict] | None = None, reference: float | None = None,
+              xticks: list[float] | None = None, xticklabels: list[str] | None = None,
+              yticks: list[float] | None = None, yformat: str = "{:g}", logx: bool = False, logy: bool = False,
+              left: float = 0.90, vlines: list[dict] | None = None, ylim: tuple | None = None,
+              xlim: tuple | None = None) -> plt.Figure:
+    """Lines against a numeric axis, with the legend above the plot.
+
+    ``series`` items: ``{"name", "x", "y", "color", "lw", "ls", "marker", "ms",
+    "labels", "offset", "offsets"}``. ``labels``, one string per point, writes
+    each beside its point: a path through named states. ``offset`` moves all
+    the labels of a series, ``offsets`` each one, in points. ``bands`` items: ``{"x", "lo", "hi",
+    "color"}`` shade an interval around a line. ``vlines`` items: ``{"x",
+    "text"}`` mark a place on the horizontal axis.
+    """
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+    rows = len({s["name"] for s in series})
+    _frame(fig, left=left, right=0.34, top=0.78 - 0.035 * max(rows - 2, 0), bottom=0.12)
+    for b in bands or []:
+        ax.fill_between(b["x"], b["lo"], b["hi"], color=b["color"], alpha=0.16, lw=0, zorder=1)
+    if reference is not None:
+        ax.axhline(reference, color=MUTED, lw=1.0, ls=(0, (4, 3)), zorder=1)
+    for v in vlines or []:
+        ax.axvline(v["x"], color=MUTED, lw=1.0, ls=(0, (2, 3)), zorder=1)
+        ax.annotate(v["text"], (v["x"], 1.0), xycoords=("data", "axes fraction"), xytext=(4, -4),
+                    textcoords="offset points", fontsize=8.5, color=INK_2, va="top", ha="left")
+    for s in series:
+        ax.plot(s["x"], s["y"], color=s["color"], lw=s.get("lw", 2.0), ls=s.get("ls", "-"), marker=s.get("marker"),
+                markersize=s.get("ms", 6), markeredgecolor=SURFACE, markeredgewidth=1.0, zorder=s.get("zorder", 3))
+        offsets = s.get("offsets") or [s.get("offset", (7, 6))] * len(s.get("labels", []))
+        for x, y, label, offset in zip(s["x"], s["y"], s.get("labels", []), offsets):
+            if not label:
+                continue
+            ax.annotate(label, (x, y), xytext=offset, textcoords="offset points", fontsize=9,
+                        color=INK_2, va="center", ha="left", zorder=5,
+                        bbox=dict(facecolor=SURFACE, edgecolor="none", pad=1.0, alpha=0.85))
+    if logx:
+        ax.set_xscale("log")
+    if logy:
+        ax.set_yscale("log")
+    if xticks is not None:
+        ax.set_xticks(xticks)
+        ax.set_xticklabels(xticklabels or [f"{v:g}" for v in xticks])
+        ax.minorticks_off()
+    if yticks is not None:
+        ax.set_yticks(yticks)
+        ax.minorticks_off()
+    ax.yaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, _: yformat.format(v)))
+    if ylim:
+        ax.set_ylim(*ylim)
+    if xlim:
+        ax.set_xlim(*xlim)
+    ax.grid(axis="x", lw=0.6)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    handles, seen = [], set()
+    for s in series:
+        if s["name"] not in seen:
+            seen.add(s["name"])
+            handles.append(mpl.lines.Line2D([], [], color=s["color"], lw=s.get("lw", 2.0), ls=s.get("ls", "-"),
+                                            marker=s.get("marker"), markersize=s.get("ms", 6),
+                                            markeredgecolor=SURFACE, label=s["name"]))
+    ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.0, 1.03), ncol=1, fontsize=9,
+              handlelength=2.2, borderaxespad=0, labelspacing=0.35)
     titled(fig, title, subtitle)
     return fig

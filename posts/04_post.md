@@ -2,29 +2,35 @@
 
 I measured the "jump activity index" of Bitcoin. The answer is 3. The maximum is 2.
 
-The useful question about jumps is not whether they exist but what kind they are. Rare and large (Merton)? Or an endless stream of small ones, with no diffusion at all (variance gamma, CGMY)? The literature has a number for this: the Blumenthal-Getoor index, between 0 and 2. The classic estimate for large US stocks is about 1.5, read as "infinitely many small jumps".
+Post 4 of a series that went looking for jumps in crypto and found fast volatility. Post 3 put the jump share of Bitcoin at zero. So what are the large returns?
 
-The estimator counts returns above a threshold. The count falls like threshold^(-index). I ran it on nine years of 1-minute BTC bars and on every trade of four coins in October 2026.
+The literature asks what kind of jumps a price has: rare and large (Merton), or an endless stream of small ones (variance gamma, CGMY). Its number for that is the Blumenthal-Getoor index, between 0 and 2. The classic estimate for large US stocks is about 1.5.
 
-- BTC, 1-minute bars: 2.98, with a standard error of 0.03.
+The estimator counts returns above a threshold. I ran it on nine years of 1-minute BTC bars and on every trade of four coins in October 2026.
+
+- BTC, 1-minute bars: 2.99, with a standard error of 0.03.
 - BTC, ETH, SOL, DOGE at 1, 5 and 15 seconds: between 2.6 and 3.9.
-- Sanity check on a simulated process with index 1.5: it returns 1.55.
-- Sanity check on a simulated path with no jumps, only volatility bursts: above 3.
+- A simulated process with index 1.5: 1.57.
+- A simulated path with no jumps, only volatility bursts: 3.1.
 
-An index above 2 is not an index. The estimator's authors say so themselves: it means the assumption fails, possibly because there are no jumps to measure. What the slope of 3 does describe is the cubic tail of returns, known since 1998. That is about how often returns are large, not about how small jumps pile up.
+An index above 2 is not an index. The estimator's authors say so: the assumption fails, possibly because there are no jumps to measure. What the 3 does describe is the cubic tail of returns, known since 1998. That tail is the number to keep: a Gaussian on local volatility expects 3 one-minute returns beyond 5 standard deviations in nine years. There are 17,040.
 
-Could the cubic tail be rare, large jumps? One test settles it. A 20 bps jump is a 20 bps return at any clock.
+Could the tail be rare, large jumps? A 20 bps jump is a 20 bps return at any clock.
 
 - BTC one-minute returns above 20 bps in October: 231.
-- BTC one-second returns above 20 bps: 12.
+- BTC one-second returns that large: 12.
 
-Inside those large one-minute moves, the biggest second carries a quarter of the move, and half the move takes 29 seconds. Same for ETH, SOL and DOGE. About one move a week looks like a real discontinuity.
+Inside those moves the biggest second carries 25% of the move, and half of it takes 29 seconds. Slides again, one scale down.
 
-What it changes:
-- Pure-jump models (VG, CGMY) are out as descriptions of the path. They can still fit one option maturity.
-- Jump diffusions have little left to explain. Jumps are a few percent of variance.
-- The tail is in the volatility: a continuous price whose volatility can multiply within a minute.
-- For a hedger this matters. A jump leaves risk no rebalancing can remove. A 30-second slide can be followed, at a price. That is the next post.
+Then three days of stress. On 5 August 2024 the test holds: 9 one-minute returns of 1% or more in BTC, 0 at one second. On 10 October 2025 it breaks: 7 and 4, with a move of 3.2% inside one second. When the book empties, the tape does gap.
+
+What it changes: pure-jump models are out as descriptions of the path, and jump diffusions have little left to explain. The tail is in the volatility. A jump leaves risk no hedge can remove. A slide can be followed, at a price. That is the next post.
+
+In risk terms:
+
+1. The number. Returns beyond 5 local standard deviations arrive 6,213 times more often than a Gaussian says.
+2. What it changes. Knowing the volatility does not fix the tail. A limit set in volatility units needs a tail of index 3 behind it.
+3. What it does not show. How often the book breaks: three days of stress, one failure.
 
 Notebook, code and data loaders: https://github.com/PascalLemieux/jumps
 

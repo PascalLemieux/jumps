@@ -21,6 +21,7 @@ from __future__ import annotations
 import io
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -80,14 +81,20 @@ def download_month(
         return pd.read_parquet(cached)
 
     url = f"{BASE_URL}/{symbol}/{interval}/{symbol}-{interval}-{month}.zip"
-    try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
-            payload = resp.read()
-    except urllib.error.HTTPError as exc:
-        raise FileNotFoundError(
-            f"No archive at {url} (HTTP {exc.code}). Binance publishes a month "
-            "only after it has ended; check the symbol and the date range."
-        ) from exc
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as resp:
+                payload = resp.read()
+            break
+        except urllib.error.HTTPError as exc:
+            raise FileNotFoundError(
+                f"No archive at {url} (HTTP {exc.code}). Binance publishes a month "
+                "only after it has ended; check the symbol and the date range."
+            ) from exc
+        except (TimeoutError, urllib.error.URLError, ConnectionError):       # a slow or dropped connection: try again
+            if attempt == 3:
+                raise
+            time.sleep(2 * (attempt + 1))
 
     df = _parse_month(payload)
     df.to_parquet(cached)
@@ -101,16 +108,22 @@ def load_klines(
     interval: str = "1m",
     cache_dir: Path | str = DEFAULT_CACHE,
     verbose: bool = True,
+    skip_listing_days: int = 7,
 ) -> pd.DataFrame:
     """Return klines for every month from ``start`` to ``end`` inclusive (``YYYY-MM``).
 
     Months before the symbol was listed are skipped, so ``start`` can be set
     earlier than the listing date. A missing month after the first available
     one is an error.
+
+    When the range reaches back to the listing, the first ``skip_listing_days``
+    full days of trading are dropped: the listing auction and the days around
+    it are not a market. The listing is recognised by a first month that is
+    missing or that does not begin on its first day.
     """
     months = pd.period_range(start, end, freq="M").strftime("%Y-%m")
     progress = verbose and sys.stdout.isatty()  # keep executed notebooks free of progress lines
-    frames = []
+    frames, skipped = [], 0
     for month in months:
         if progress:
             print(f"{symbol} {interval} {month}", end="\r")
@@ -119,11 +132,17 @@ def load_klines(
         except FileNotFoundError:
             if frames:
                 raise
+            skipped += 1
     if not frames:
         raise FileNotFoundError(f"No {symbol} {interval} archive between {start} and {end}.")
     df = pd.concat(frames).sort_index()
+    first = df.index[0]
+    at_listing = skipped > 0 or first > first.floor("D").replace(day=1) + pd.Timedelta(hours=1)
+    if at_listing and skip_listing_days:
+        df = df[df.index >= first.ceil("D") + pd.Timedelta(days=skip_listing_days)]
     if verbose:
-        print(f"{symbol} {interval}: {len(frames)} months loaded, from {df.index[0]:%Y-%m-%d}")
+        note = f", the first {skip_listing_days} days after listing left out" if at_listing and skip_listing_days else ""
+        print(f"{symbol} {interval}: {len(frames)} months loaded, from {df.index[0]:%Y-%m-%d}{note}")
     return df
 
 
@@ -271,3 +290,115 @@ def load_dvol(
     df = df[~df.index.duplicated()].sort_index()
     df.to_parquet(cached)
     return df
+
+
+# --------------------------------------------------------------------------
+# A universe of coins, by rule
+# --------------------------------------------------------------------------
+
+LISTING_URL = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
+PEGGED = ("WBTC", "WBETH", "BETH", "WETH", "PAXG", "XAUT")          # wrapped coins and tokens tied to gold
+LEVERAGED = ("UP", "DOWN", "BULL", "BEAR")
+
+
+def list_symbols(quote: str = "USDT", timeout: int = 60) -> list[str]:
+    """Every spot pair the public archive holds monthly klines for, quoted in ``quote``."""
+    import re
+
+    names, marker = [], ""
+    while True:
+        url = f"{LISTING_URL}?delimiter=/&prefix=data/spot/monthly/klines/" + (f"&marker={marker}" if marker else "")
+        page = _fetch(url, timeout).decode()
+        names += re.findall(r"<Prefix>data/spot/monthly/klines/([A-Z0-9_]+)/</Prefix>", page)
+        more = re.search(r"<NextMarker>(.*?)</NextMarker>", page)
+        if "<IsTruncated>true</IsTruncated>" not in page or not more:
+            break
+        marker = more.group(1)
+    return sorted(n for n in names if n.endswith(quote))
+
+
+def _daily(symbol: str, month: str, cache_dir: Path) -> pd.DataFrame | None:
+    try:
+        return download_month(symbol, month, "1d", cache_dir)
+    except FileNotFoundError:
+        return None
+
+
+def universe(end: str = "2026-10", months: int = 12, history_years: int = 3, top: int = 30, quote: str = "USDT",
+             shortlist: int = 100, min_volatility: float = 0.25, cache_dir: Path | str = DEFAULT_CACHE,
+             workers: int = 16) -> pd.DataFrame:
+    """The most traded coins of the archive, by a rule that can be re-run.
+
+    Pairs quoted in ``quote`` are ranked by their median daily volume, in quote
+    currency, over the ``months`` months to ``end``. A pair needs a kline file
+    ``history_years`` years before ``end``. Left out: leveraged tokens, wrapped
+    coins and gold tokens by name, and anything whose daily returns have an
+    annualised volatility under ``min_volatility``, which is how a stablecoin
+    looks. To keep the number of downloads down, only the ``shortlist`` most
+    traded pairs of the last month are examined in full.
+
+    Returns one row per pair examined, most traded first, with ``volume`` (the
+    median, in millions), ``volatility``, ``since`` (whether the history is
+    long enough), ``excluded`` (the reason, or an empty string) and ``rank``
+    among those kept; ``attrs["selected"]`` lists the ``top`` pairs.
+    """
+    cache = Path(cache_dir) / "klines-1d"
+    cached = Path(cache_dir) / f"universe-{quote}-{end}-{months}-{history_years}-{top}-{shortlist}-{min_volatility:g}.parquet"
+    if cached.exists():
+        out = pd.read_parquet(cached)
+        out.attrs["selected"] = list(out.index[out["rank"] <= top])
+        return out
+    symbols = list_symbols(quote)
+    with ThreadPoolExecutor(workers) as pool:
+        last = dict(zip(symbols, pool.map(lambda s: _daily(s, end, cache), symbols)))
+    recent = pd.Series({s: d["quote_volume"].median() for s, d in last.items() if d is not None and len(d) > 20})
+    candidates = list(recent.sort_values(ascending=False).index[:shortlist])
+    period = [str(p) for p in pd.period_range(end=end, periods=months, freq="M")]
+    early = str(pd.Period(end, freq="M") - 12 * history_years)
+    rows = {}
+    with ThreadPoolExecutor(workers) as pool:
+        for symbol in candidates:
+            frames = [d for d in pool.map(lambda m: _daily(symbol, m, cache), period) if d is not None]
+            year = pd.concat(frames)
+            base = symbol[: -len(quote)]
+            reason = ""
+            if any(base.endswith(tag) for tag in LEVERAGED) and len(base) > 4:
+                reason = "leveraged token"
+            elif base in PEGGED:
+                reason = "wrapped or gold token"
+            elif _daily(symbol, early, cache) is None:
+                reason = f"no history in {early}"
+            elif np.log(year["close"]).diff().std() * np.sqrt(365) < min_volatility:
+                reason = "pegged: volatility too low"
+            elif len(frames) < months:
+                reason = "missing months"
+            rows[symbol] = {"volume": year["quote_volume"].median() / 1e6,
+                            "volatility": np.log(year["close"]).diff().std() * np.sqrt(365), "excluded": reason}
+    out = pd.DataFrame(rows).T.sort_values("volume", ascending=False)
+    out[["volume", "volatility"]] = out[["volume", "volatility"]].astype(float)
+    kept = out["excluded"] == ""
+    out["rank"] = np.where(kept, kept.cumsum(), np.nan)
+    out.index.name = "symbol"
+    out.to_parquet(cached)
+    out.attrs["selected"] = list(out.index[out["rank"] <= top])
+    return out
+
+
+def load_many(symbols: list[str], start: str, end: str, interval: str = "5m", cache_dir: Path | str = DEFAULT_CACHE,
+              workers: int = 8) -> pd.DataFrame:
+    """Closing prices of several pairs on a common grid, one column per pair, from the monthly archive."""
+    cache = Path(cache_dir) / f"klines-{interval}"
+    months = [str(p) for p in pd.period_range(start, end, freq="M")]
+
+    def one(symbol: str) -> pd.Series:
+        frames = []
+        for month in months:
+            try:
+                frames.append(download_month(symbol, month, interval, cache)["close"])
+            except FileNotFoundError:
+                continue
+        return pd.concat(frames).rename(symbol)
+
+    with ThreadPoolExecutor(workers) as pool:
+        columns = list(pool.map(one, symbols))
+    return pd.concat(columns, axis=1).sort_index()

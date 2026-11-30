@@ -262,3 +262,48 @@ def clock_prices(symbol: str, start: str, end: str, seconds: list[float]) -> dic
         grid = np.arange(first, last + 1, int(s * 10**6), dtype=np.int64)
         out[s] = logp[np.searchsorted(t, grid, side="right") - 1]
     return out
+
+
+# --------------------------------------------------------------------------
+# The cost of trading, hour by hour
+# --------------------------------------------------------------------------
+
+def trading_cost_by_hour(symbol: str, day: str, cache_dir=None) -> pd.DataFrame:
+    """Volume, volatility, spread and price impact for each hour of one UTC day, from the tape.
+
+    Columns: ``trades``; ``volume`` in millions of quote currency; ``volatility``,
+    the realized volatility of the hour from 1-minute returns, in percent;
+    ``roll``, the Roll spread in basis points (zero when trade-to-trade returns
+    do not bounce); ``autocorrelation`` of trade-to-trade returns; and
+    ``impact``, the slope of one-second returns on the signed volume of that
+    second, in basis points per million: what the price moves when the buyers
+    who cross the spread outweigh the sellers by one million.
+    """
+    from .data import DEFAULT_CACHE, download_agg_trades_day
+
+    t = download_agg_trades_day(symbol, day, cache_dir or DEFAULT_CACHE)
+    us, price = t["time_us"].to_numpy(), t["price"].to_numpy()
+    quote = price * t["qty"].to_numpy()
+    sign = np.where(t["buyer_maker"].to_numpy(), -1.0, 1.0)            # +1 when the buyer crossed the spread
+    hour = ((us - pd.Timestamp(day, tz="UTC").value // 1000) // 3_600_000_000).astype(int)
+    rows = {}
+    for h in range(24):
+        m = hour == h
+        if m.sum() < 1000:
+            continue
+        logp, when = np.log(price[m]), us[m]
+        last = np.r_[when[1:] != when[:-1], True]                      # one price per timestamp, as in to_ticks
+        r = np.diff(logp[last])
+        cov = np.mean(r[1:] * r[:-1])
+        second = ((when - when[0]) // 1_000_000).astype(int)
+        n = second[-1] + 1
+        flow = np.bincount(second, weights=sign[m] * quote[m], minlength=n) / 1e6
+        at = np.maximum(np.searchsorted(second, np.arange(n), side="right") - 1, 0)
+        by_second = logp[at]
+        move = np.diff(by_second, prepend=logp[0]) * 1e4
+        rows[h] = {"trades": float(m.sum()), "volume": quote[m].sum() / 1e6,
+                   "volatility": 100 * np.sqrt(np.sum(np.diff(by_second[::60]) ** 2)),
+                   "roll": 1e4 * 2 * np.sqrt(-cov) if cov < 0 else 0.0,
+                   "autocorrelation": float(np.corrcoef(r[1:], r[:-1])[0, 1]),
+                   "impact": float(np.cov(move, flow)[0, 1] / np.var(flow))}
+    return pd.DataFrame(rows).T.rename_axis("hour")
