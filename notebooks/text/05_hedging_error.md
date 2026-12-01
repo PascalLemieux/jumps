@@ -146,7 +146,7 @@ The same picture, with the floors lower and reached sooner. Over {n_week} window
 - **The tail rests on few days.** The expected shortfall at 97.5% is the average of the worst {n_975} days out of {n:,}, and at 99% of the worst {n_99}. The intervals of section 5 are wide for that reason.
 - **The placebo removes all direction at once.** Slides and reversals go together. It shows that direction is what the fast clock exploits. It does not separate the two.
 - **The delta is the simplest one.** Fixed volatility, no smile, no correlation between price and volatility. A minimum-variance delta built from the surface is the natural refinement and needs the surface.
-- **No jump-aware delta.** The plan for this post compared a Black-Scholes delta with a jump-aware one. Posts 3 and 4 left no jump component worth a model, and section 3 shows that a jump diffusion calibrated to the data would not explain the floor. The seasonal volatility clock was tried instead.
+- **No jump-aware delta.** A jump-aware delta is the obvious alternative to Black-Scholes. Posts 3 and 4 left no jump component worth a model, and section 3 shows that a jump diffusion calibrated to the data would not explain the floor. The seasonal volatility clock was tried instead.
 - **Rebalancing is on a timer.** Section 6 shows what that costs on days that reverse. A rule that trades on the size of the move, not on the clock, is not tested here.
 - **Costs are an assumption.** A proportional cost with no market impact. In the moments that matter, spreads are wider than average.
 - **Non-overlapping windows from one history.** {n:,} one-day windows and {n_week} one-week windows. The one-week numbers carry a sampling error of several percent of their value.

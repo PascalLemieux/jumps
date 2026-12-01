@@ -23,3 +23,9 @@ data/
 
 # Notebook execution artefacts
 notebooks/*.nbconvert.ipynb
+
+# Private working notes: never pushed
+kb/
+CLAUDE.md
+AGENTS.md
+.claude/

@@ -94,7 +94,6 @@ notebooks/   one notebook per post; each regenerates its figures and its post dr
   text/      the sentences that quote results, filled in from the tables when the notebook runs
 posts/       the LinkedIn post drafts, written by the notebooks
 figures/     exported charts and equation images, sized for LinkedIn (1680 x 1200)
-kb/          planning notes, the risk-management review and per-post handovers
 tests/       known-answer tests for the hedging engine, the option helpers and the event tools (python -m pytest tests)
 tools/       stamp_headers.py rewrites the shared header of every notebook
 src/jumps/
