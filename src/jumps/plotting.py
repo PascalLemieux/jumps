@@ -24,6 +24,15 @@ FIGSIZE = (8.4, 6.0)
 TITLE_LEFT = 0.48
 
 
+def date_label(ts, fmt: str = "%-d %B %Y") -> str:
+    """Format a date with an unpadded day of the month, e.g. "5 August 2024", on any platform.
+
+    ``%-d`` is a Linux and macOS extension to ``strftime`` that Windows rejects
+    with "Invalid format string"; here it is replaced by the day before formatting.
+    """
+    return ts.strftime(fmt.replace("%-d", str(ts.day)))
+
+
 def set_style() -> None:
     """Apply the series style to matplotlib."""
     mpl.rcParams.update({

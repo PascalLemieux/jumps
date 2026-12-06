@@ -1,9 +1,10 @@
 """The series at a glance: the bio, the list of posts, the notebook header and its text.
 
-Every notebook opens with the same header cell. It is generated here, so the
-bio, the links and the table of posts are written once. After editing this
-file, run ``python tools/stamp_headers.py`` to refresh the first cell of every
-notebook.
+Every notebook opens the same way: a title cell, a code cell that shows the
+bio with ``series.say_bio()``, and a cell with the pitch and the table of
+posts. The bio is written once, in ``BIO`` below, and each notebook shows it
+when it runs. The title and the table are generated here too: after editing
+them, run ``python tools/stamp_headers.py`` to refresh every notebook.
 
 ``Text`` keeps the sentences of a notebook that quote its results in step with
 the tables: the numbers are filled in when the notebook runs.
@@ -23,11 +24,13 @@ LINKEDIN = "https://linkedin.com/in/pascal-lemieux"
 GITHUB = "https://github.com/PascalLemieux/jumps"
 
 BIO = (
-    "Pascal Lemieux is a quant with 15+ years across J.P. Morgan, RBC, Société Générale and "
-    "First Abu Dhabi Bank, spanning structured products, derivatives pricing and volatility "
-    "modelling. He now focuses on digital-asset derivatives: crypto options, volatility surfaces "
-    "and hedging, including deep reinforcement learning for hedging and execution, work he began "
-    "as co-founder of Affresco. M.Sc. Financial Mathematics, Bayes Business School."
+    "Pascal Lemieux is a cross-asset quant with 20 years experience across J.P. Morgan, RBC, "
+    "Société Générale, Numerix and First Abu Dhabi Bank, spanning structured products, derivatives "
+    "pricing, volatility modelling and investment strategies. He now focuses on digital-asset "
+    "derivatives: crypto options, volatility surfaces and hedging, including deep reinforcement "
+    "learning for hedging and execution, work he began as co-founder of Affresco, a crypto-option "
+    "market making startup. M.Sc. Financial Mathematics, Bayes Business School, and M.Sc. in "
+    "Electrical and B.Eng. in Engineering Physics at Laval University."
 )
 
 PITCH = (
@@ -51,12 +54,32 @@ POSTS: list[tuple[int, str, str | None]] = [
 ]
 
 
-def header_markdown(number: int, built: set[str] | None = None) -> str:
-    """Markdown for the first cell of notebook ``number``.
+def bio_markdown() -> str:
+    """The bio and the links, as a Markdown quote. The one place they are put together."""
+    return "\n".join([
+        f"> {BIO}",
+        ">",
+        f"> [LinkedIn]({LINKEDIN}) · [GitHub]({GITHUB}) · [The series]({GITHUB}#the-series)",
+    ])
+
+
+def say_bio() -> None:
+    """Show the bio and the links under the current cell, the same in every notebook."""
+    from IPython.display import display
+    display(Passage(bio_markdown()))
+
+
+def header_markdown(number: int) -> str:
+    """Markdown for the first cell of notebook ``number``: its title and its place in the series."""
+    title = next(t for n, t, _ in POSTS if n == number)
+    return f"# {title}\n\n**Jumps in financial time series, post {number} of {len(POSTS)}**"
+
+
+def series_markdown(number: int, built: set[str] | None = None) -> str:
+    """Markdown for the cell under the bio of notebook ``number``: the pitch and the table of posts.
 
     ``built`` is the set of notebook stems that exist, so only those are linked.
     """
-    title = next(t for n, t, _ in POSTS if n == number)
     rows = []
     for n, t, stem in POSTS:
         if n == number:
@@ -66,14 +89,6 @@ def header_markdown(number: int, built: set[str] | None = None) -> str:
         else:
             rows.append(f"| {n} | {t} |")
     return "\n".join([
-        f"# {title}",
-        "",
-        f"**Jumps in financial time series, post {number} of {len(POSTS)}**",
-        "",
-        f"> {BIO}",
-        ">",
-        f"> [LinkedIn]({LINKEDIN}) · [GitHub]({GITHUB}) · [The series]({GITHUB}#the-series)",
-        "",
         PITCH,
         "",
         "| # | Post |",
@@ -105,10 +120,14 @@ def _inline(text: str) -> str:
 
 
 def markdown_to_html(text: str) -> str:
-    """HTML for the small subset of Markdown the passages use: paragraphs, lists, emphasis."""
+    """HTML for the small subset of Markdown the passages use: paragraphs, lists, quotes, emphasis."""
     out = []
     for chunk in re.split(r"\n\s*\n", text.strip()):
         lines = [line.strip() for line in chunk.strip().splitlines()]
+        if all(line.startswith(">") for line in lines):
+            inner = "\n".join(re.sub(r"^> ?", "", line) for line in lines)
+            out.append(f"<blockquote>\n{markdown_to_html(inner)}\n</blockquote>")
+            continue
         for tag, pattern in (("ul", r"[-*] +"), ("ol", r"\d+\. +")):
             if all(re.match(pattern, line) for line in lines):
                 items = "".join(f"<li>{_inline(re.sub('^' + pattern, '', line))}</li>" for line in lines)
@@ -148,7 +167,7 @@ class Text:
 
     def __init__(self, stem: str):
         self.path = TEXT / f"{stem}.md"
-        parts = re.split(r"(?m)^## +(\w+) *$", self.path.read_text())
+        parts = re.split(r"(?m)^## +(\w+) *$", self.path.read_text(encoding="utf-8"))
         self.blocks = {key: body.strip() for key, body in zip(parts[1::2], parts[2::2])}
         self.facts: dict = {}
         self.used: set[str] = set()
@@ -191,7 +210,7 @@ class Text:
         post = draft.split("\n---\n")[0].split("\n", 1)[1].strip()
         if len(post) > LINKEDIN_LIMIT:
             raise ValueError(f"{name}: the post is {len(post):,} characters long, over the limit of {LINKEDIN_LIMIT:,}")
-        (POSTS_DIR / name).write_text(draft + "\n")
+        (POSTS_DIR / name).write_text(draft + "\n", encoding="utf-8")
         print(f"posts/{name} written from the numbers above: {len(post):,} characters, limit {LINKEDIN_LIMIT:,}")
 
     def unused(self) -> list[str]:

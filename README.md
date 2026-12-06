@@ -18,7 +18,7 @@
 
 ---
 
-> Pascal Lemieux is a quant with 15+ years across J.P. Morgan, RBC, Société Générale and First Abu Dhabi Bank, spanning structured products, derivatives pricing and volatility modelling. He now focuses on digital-asset derivatives: crypto options, volatility surfaces and hedging, including deep reinforcement learning for hedging and execution, work he began as co-founder of Affresco. M.Sc. Financial Mathematics, Bayes Business School. [LinkedIn](https://linkedin.com/in/pascal-lemieux)
+> Pascal Lemieux is a cross-asset quant with 20 years experience across J.P. Morgan, RBC, Société Générale, Numerix and First Abu Dhabi Bank, spanning structured products, derivatives pricing, volatility modelling and investment strategies. He now focuses on digital-asset derivatives: crypto options, volatility surfaces and hedging, including deep reinforcement learning for hedging and execution, work he began as co-founder of Affresco, a crypto-option market making startup. M.Sc. Financial Mathematics, Bayes Business School, and M.Sc. in Electrical and B.Eng. in Engineering Physics at Laval University.
 
 This series tests what the jump literature claims against crypto market data, from 1-minute bars to tick trades and option trades. Every result is reproducible from the code in this repo. It went looking for jumps and found fast volatility. Every post asks the same question of a different effect: **is it real, or is it the
 measurement?** Empirical evidence leads, with simulation kept to a small sanity check. Data
@@ -67,12 +67,15 @@ jupyter lab notebooks/
 The first run of a notebook downloads 1-minute bars from Binance's public archive at
 [`data.binance.vision`](https://data.binance.vision) (no API key) and caches them as
 parquet under `data/`, which is git-ignored. The full BTC and ETH history, August 2017
-to date, is about 440 MB and takes a few minutes.
+to date, is about 440 MB and takes a few minutes. Post 1 also downloads XRP and SOL.
 
-Later posts add to it, from public sources again. Posts 3 and 4 use tick trades from the
-same archive. Posts 7 to 9 use every BTC option trade on Deribit since 2021, from the
-exchange's public trade history: about half an hour to download and 600 MB on disk. Post 9
-adds 5-minute bars for thirty coins, chosen by a rule from the archive's own listing.
+Later posts add to it, from public sources again, and every notebook reads the same cache,
+so nothing is downloaded twice. Posts 3 and 4 use tick trades from the same archive for
+October 2026 and three days of stress (post 3 adds CHZ, PSG and ACM). Posts 5, 7 and 8
+use Deribit's DVOL index, a small download. Posts 7 to 9 use every BTC option trade on
+Deribit since 2021, from the exchange's public trade history: about half an hour to
+download and 600 MB on disk. Post 9 adds 5-minute bars for thirty coins, chosen by a rule
+from the archive's own listing.
 
 ```python
 from jumps.data import load_klines, to_daily_grid

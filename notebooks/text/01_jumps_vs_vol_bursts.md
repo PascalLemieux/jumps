@@ -17,11 +17,15 @@ The four windows start within minutes of each other, between {crash_first} and {
 
 None of the four is a gap. The worst single minute carried {crash_share[XRP]:.0f}% of the move in XRP, {crash_share[BTC]:.0f}% in BTC, {crash_share[ETH]:.0f}% in ETH and {crash_share[SOL]:.0f}% in SOL, and it took {crash_half_lo:.0f} to {crash_half_hi:.0f} minutes to cover half the distance. Even XRP, which lost {fall[XRP]:.0f}% of its price, lost it one minute at a time.
 
+## own_moves
+
+The table above lists the {shown} largest of {name}'s {all_moves} moves. Its first {drawn} rows are the moves drawn in the chart. Read the last two columns.
+
+In these {shown} moves the biggest minute carries between {share_lo:.0f}% and {share_hi:.0f}% of the move, and it takes {half_lo:.0f} to {half_hi:.0f} minutes to cover half of it. One minute carries more than half the move in {shown_over_half} of the {shown}, and in {own_over_half} of the {all_moves}.
+
 ## top_moves
 
-For {name} the biggest minute of the six largest moves carries between {six_share_lo:.0f}% and {six_share_hi:.0f}% of the move, and it takes {six_half_lo:.0f} to {six_half_hi:.0f} minutes to cover half of it. Across the top fifty, one minute carries more than half the move in {own_over_half} cases.
-
-The four coins say the same thing. The median share of the biggest minute is between {median_share_lo:.0f}% and {median_share_hi:.0f}% for every coin, and the median time to cover half the move is {half_time_lo:.0f} to {half_time_hi:.0f} minutes. At the median, the thinner books of XRP and SOL do not make the moves more sudden. Away from the median they can: one minute carries more than half the move in {thin_over_half} of {thin}'s top fifty, against {over_half[BTC]} for BTC.
+In the table above, the four coins say the same thing. The median share of the biggest minute is between {median_share_lo:.0f}% and {median_share_hi:.0f}% for every coin, and the median time to cover half the move is {half_time_lo:.0f} to {half_time_hi:.0f} minutes. At the median, the thinner books of XRP and SOL do not make the moves more sudden. Away from the median they can: one minute carries more than half the move in {thin_over_half} of {thin}'s top fifty, against {over_half[BTC]} for BTC.
 
 ## periods
 
@@ -32,6 +36,14 @@ Large moves have become smaller. The median of the {top} largest went from {size
 And faster. The median share of the biggest minute rose in every coin: from {minute_old[BTC]:.0f}% to {minute_new[BTC]:.0f}% in BTC, {minute_old[ETH]:.0f}% to {minute_new[ETH]:.0f}% in ETH, {minute_old[XRP]:.0f}% to {minute_new[XRP]:.0f}% in XRP and {minute_old[SOL]:.0f}% to {minute_new[SOL]:.0f}% in SOL. Moves in which one minute carries over half went from {fast_old[BTC]:.0f} to {fast_new[BTC]:.0f} of {top} in BTC, from {fast_old[ETH]:.0f} to {fast_new[ETH]:.0f} in ETH and from {fast_old[XRP]:.0f} to {fast_new[XRP]:.0f} in XRP. SOL went from {fast_old[SOL]:.0f} to {fast_new[SOL]:.0f}.
 
 In the six largest {coin} moves since 2024 the biggest minute carries {latest_share_lo:.0f}% to {latest_share_hi:.0f}% of the move. Still slides, but less clearly than in section 2. A minute is a long time in this market now, and one-minute bars are becoming too coarse to say what a large move is made of. That takes ticks, and post 3.
+
+## flagged
+
+The two halves of the table do not measure the same thing. The jump share is a size: the part of the variance that the test puts down to jumps. A flagged day is a verdict: the test is confident that the jump share of that day is not zero, however small it is.
+
+The verdict comes more easily on finer bars, because the test's margin of error shrinks with the number of returns in the day. With {n_hour} hourly returns, a day needs a jump share of at least {need_hour:.0f}% to be flagged. With {n_minute:,} one-minute returns, {need_minute:.0f}% can be enough. So for {coin} the jump share falls from {own_share[1h]:.1f}% on hourly bars to {own_share[1m]:.1f}% at 1 minute, while the days flagged rise from {own_flagged[1h]:.1f}% to {own_flagged[1m]:.1f}%. The jumps get smaller, and the test fires on less.
+
+At 1 minute, jumps are not the only way for a day to reach a few percent. Volatility that changes from one bar to the next does it, and so do bars with no price change, {still:.1f}% of {coin}'s over the last 12 months, and the bounce between bid and ask. Posts 2 and 3 take these in turn.
 
 ## bar_size
 
