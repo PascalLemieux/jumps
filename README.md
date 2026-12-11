@@ -20,15 +20,14 @@
 
 > Pascal Lemieux is a cross-asset quant with 20 years experience across J.P. Morgan, RBC, Société Générale, Numerix and First Abu Dhabi Bank, spanning structured products, derivatives pricing, volatility modelling and investment strategies. He now focuses on digital-asset derivatives: crypto options, volatility surfaces and hedging, including deep reinforcement learning for hedging and execution, work he began as co-founder of Affresco, a crypto-option market making startup. M.Sc. Financial Mathematics, Bayes Business School, and M.Sc. in Electrical and B.Eng. in Engineering Physics at Laval University.
 
-This series tests what the jump literature claims against crypto market data, from 1-minute bars to tick trades and option trades. Every result is reproducible from the code in this repo. It went looking for jumps and found fast volatility. Every post asks the same question of a different effect: **is it real, or is it the
-measurement?** Empirical evidence leads, with simulation kept to a small sanity check. Data
+This series tests what the jump literature claims against crypto market data, from 1-minute bars to tick trades and option trades. Every result is reproducible from the code in this repo. I went looking for jumps and found mostly volatility. Every post asks the same question of a different effect: **Are jumps real, or are they only a measurement effect?** Empirical evidence leads, with simulation kept to a small sanity check. Data
 comes from the public archives of Binance and Deribit, which anyone can download without an account.
 
 ## The series
 
 | # | Post | Question it answers | Code |
 |:-:|------|---------------------|------|
-| 1 | **Most "jumps" are not jumps** | Are the biggest moves discontinuities, or slides that bars cannot resolve? | [notebook](notebooks/01_jumps_vs_vol_bursts.ipynb) · [draft](posts/01_post.md) |
+| 1 | **Jumps under the microscope** | Are the biggest moves discontinuities, or slides that bars cannot resolve? | [notebook](notebooks/01_jumps_vs_vol_bursts.ipynb) · [draft](posts/01_post.md) |
 | 2 | **Intraday seasonality and false jumps** | How many detections are just the busy hours of the day? | [notebook](notebooks/02_intraday_seasonality.ipynb) · [draft](posts/02_post.md) |
 | 3 | **Bid-ask bounce and microstructure noise** | What tick data does to jump tests, and how to average the noise out | [notebook](notebooks/03_microstructure_noise.ipynb) · [draft](posts/03_post.md) |
 | 4 | **Finite or infinite activity** | A few big jumps, or an endless stream of small ones? | [notebook](notebooks/04_jump_activity.ipynb) · [draft](posts/04_post.md) |
@@ -93,12 +92,10 @@ pass it to `to_daily_grid`.
 ## How the code is organised
 
 ```
-notebooks/   one notebook per post; each regenerates its figures and its post draft
-  text/      the sentences that quote results, filled in from the tables when the notebook runs
-posts/       the LinkedIn post drafts, written by the notebooks
+notebooks/   one notebook per post; each regenerates its figures
+posts/       the LinkedIn post drafts
 figures/     exported charts and equation images, sized for LinkedIn (1680 x 1200)
 tests/       known-answer tests for the hedging engine, the option helpers and the event tools (python -m pytest tests)
-tools/       stamp_headers.py rewrites the shared header of every notebook
 src/jumps/
   data.py         Binance archive: klines, tick trades, a universe of coins by rule; Deribit's DVOL index
   options.py      Deribit option trades, forwards, smiles and the variance strip
@@ -110,7 +107,6 @@ src/jumps/
   hedging.py      delta hedging a short option on real paths: clocks, costs, bands, breakevens
   roughness.py    scaling of log-volatility, and what measurement does to it
   clustering.py   declustering, the aftershock curve, Hawkes fits
-  series.py       the list of posts, the notebook header, text written from tables
   plotting.py     the series' figure style and chart helpers
 ```
 
