@@ -219,7 +219,7 @@ def before_after_bars(before, after, labels, title: str, subtitle: str,
     fig, ax = plt.subplots(figsize=FIGSIZE)
     _frame(fig, left=0.72, right=0.24, top=0.78, bottom=0.11)
     w = 0.40
-    ax.bar(x - w / 2, before, width=w - 0.04, color=AXIS, label=before_name, zorder=3)
+    ax.bar(x - w / 2, before, width=w - 0.04, color="#d07c5e", label=before_name, zorder=3)
     ax.bar(x + w / 2, after, width=w - 0.04, color=BLUE, label=after_name, zorder=3)
     ax.set_xticks(x[::tick_every], [labels[i] for i in range(0, len(labels), tick_every)])
     ax.set_xlim(-0.7, len(labels) - 0.3)
