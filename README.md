@@ -20,7 +20,7 @@
 
 > Pascal Lemieux is a cross-asset quant with 20 years experience across J.P. Morgan, RBC, Société Générale, Numerix and First Abu Dhabi Bank, spanning structured products, derivatives pricing, volatility modelling and investment strategies. He now focuses on digital-asset derivatives: crypto options, volatility surfaces and hedging, including deep reinforcement learning for hedging and execution, work he began as co-founder of Affresco, a crypto-option market making startup. M.Sc. Financial Mathematics, Bayes Business School, and M.Sc. in Electrical and B.Eng. in Engineering Physics at Laval University.
 
-This series tests what the jump literature claims against crypto market data, from 1-minute bars to tick trades and option trades. Every result is reproducible from the code in this repo. I went looking for jumps and found mostly volatility. Every post asks the same question of a different effect: **Are jumps real, or are they only a measurement effect?** Empirical evidence leads, with simulation kept to a small sanity check. Data
+This series tests what the jump literature claims against crypto market data, from 1-minute bars to tick trades and option trades. Every result is reproducible from the code in this repo. While looking for jumps, I found mostly volatility... that is when I look close enough. Every post in this series looks at this very same question from a different angle: **Are jumps real, or are they only a measurement effect?** Empirical evidence leads, with simulation kept to a small sanity check. Data
 comes from the public archives of Binance and Deribit, which anyone can download without an account.
 
 ## The series
